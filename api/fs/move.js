@@ -1,6 +1,7 @@
 import { put, del, list } from '@vercel/blob';
 import { auth } from '../_auth.js';
 import { mimeFor } from '../_mime.js';
+import { cors } from '../_cors.js';
 
 function validPath(clean) {
   const segs = clean.split('/');
@@ -8,6 +9,7 @@ function validPath(clean) {
 }
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!auth(req, res)) return;
 
@@ -37,7 +39,7 @@ export default async function handler(req, res) {
           await put(newPath, buf, {
             access: 'public',
             addRandomSuffix: false,
-            allowOverwrite: true,          // ← overwrite target if exists
+            allowOverwrite: true,
             contentType: mimeFor(newPath).split(';')[0],
           });
           toDelete.push(blob.url);
@@ -49,7 +51,7 @@ export default async function handler(req, res) {
       await put(`vfs/${cleanTo}/.dir`, '', {
         access: 'public',
         addRandomSuffix: false,
-        allowOverwrite: true,              // ← idempotent target marker
+        allowOverwrite: true,
         contentType: 'text/plain',
       });
     } else {
@@ -61,7 +63,7 @@ export default async function handler(req, res) {
       await put(`vfs/${cleanTo}`, buf, {
         access: 'public',
         addRandomSuffix: false,
-        allowOverwrite: true,              // ← overwrite target if exists
+        allowOverwrite: true,
         contentType: mimeFor(cleanTo).split(';')[0],
       });
       toDelete.push(exact.url);
