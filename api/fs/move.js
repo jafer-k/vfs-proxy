@@ -2,6 +2,11 @@ import { put, del, list } from '@vercel/blob';
 import { auth } from '../_auth.js';
 import { mimeFor } from '../_mime.js';
 
+function validPath(clean) {
+  const segs = clean.split('/');
+  return clean && !segs.some(s => !s || s === '.' || s === '..');
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!auth(req, res)) return;
@@ -11,7 +16,7 @@ export default async function handler(req, res) {
 
   const cleanFrom = from.replace(/^\/+|\/+$/g, '');
   const cleanTo   = to.replace(/^\/+|\/+$/g, '');
-  if (cleanFrom.includes('..') || cleanTo.includes('..')) {
+  if (!validPath(cleanFrom) || !validPath(cleanTo)) {
     return res.status(400).json({ error: 'invalid path' });
   }
 
@@ -26,13 +31,13 @@ export default async function handler(req, res) {
         const result = await list({ prefix, cursor, limit: 1000 });
         for (const blob of result.blobs) {
           const rel = blob.pathname.slice(prefix.length);
-          if (rel === '.dir') continue;
           const newPath = `vfs/${cleanTo}/${rel}`;
           const resp = await fetch(blob.url);
           const buf = Buffer.from(await resp.arrayBuffer());
           await put(newPath, buf, {
             access: 'public',
             addRandomSuffix: false,
+            allowOverwrite: true,          // ← overwrite target if exists
             contentType: mimeFor(newPath).split(';')[0],
           });
           toDelete.push(blob.url);
@@ -42,7 +47,10 @@ export default async function handler(req, res) {
       } while (cursor);
 
       await put(`vfs/${cleanTo}/.dir`, '', {
-        access: 'public', addRandomSuffix: false, contentType: 'text/plain',
+        access: 'public',
+        addRandomSuffix: false,
+        allowOverwrite: true,              // ← idempotent target marker
+        contentType: 'text/plain',
       });
     } else {
       const { blobs } = await list({ prefix: `vfs/${cleanFrom}`, limit: 10 });
@@ -53,6 +61,7 @@ export default async function handler(req, res) {
       await put(`vfs/${cleanTo}`, buf, {
         access: 'public',
         addRandomSuffix: false,
+        allowOverwrite: true,              // ← overwrite target if exists
         contentType: mimeFor(cleanTo).split(';')[0],
       });
       toDelete.push(exact.url);
