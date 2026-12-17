@@ -353,3 +353,86 @@ footer {
 }
 footer a { color: var(--accent); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
+
+/* ============================================================
+   Dialog
+   ============================================================ */
+dialog.dlg {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .75), 0 1px 0 rgba(255, 255, 255, .04) inset;
+  width: min(420px, calc(100vw - 24px));
+  max-width: min(420px, calc(100vw - 24px));
+  font: inherit;
+  font-size: 12px;
+}
+dialog.dlg::backdrop {
+  background: rgba(0, 0, 0, .62);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.dlg-body {
+  padding: 14px 16px 14px;
+}
+.dlg-title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dlg-msg {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #d4dbe5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.dlg-input {
+  margin-top: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  background: #07090b;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .6) inset;
+}
+.dlg-input:focus { outline: none; border-color: var(--accent-line); }
+
+.dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 var(--r) var(--r);
+}
+.dlg-actions button {
+  min-width: 68px;
+  text-align: center;
+}
+.dlg-actions button.primary {
+  background: linear-gradient(180deg, #2c6fb8, #1d4f88);
+  border-color: #3a80c8;
+  color: #fff;
+}
+.dlg-actions button.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3379c6, #22578f);
+}
+.dlg-actions button.primary.danger {
+  background: linear-gradient(180deg, #b83c3c, #8a2525);
+  border-color: #c84d4d;
+  color: #fff;
+}
+.dlg-actions button.primary.danger:hover:not(:disabled) {
+  background: linear-gradient(180deg, #c84a4a, #9a2e2e);
+}
