@@ -1,7 +1,9 @@
 import { del, list } from '@vercel/blob';
 import { auth } from '../_auth.js';
+import { cors } from '../_cors.js';
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!auth(req, res)) return;
 
@@ -17,7 +19,6 @@ export default async function handler(req, res) {
   try {
     const urls = [];
 
-    // Exact file match (always attempted — covers both branches)
     {
       const { blobs } = await list({ prefix: `vfs/${clean}`, limit: 10 });
       const exact = blobs.find(b => b.pathname === `vfs/${clean}`);
@@ -25,7 +26,6 @@ export default async function handler(req, res) {
     }
 
     if (recursive) {
-      // Everything under vfs/<clean>/ — includes the .dir marker of the dir itself
       const prefix = `vfs/${clean}/`;
       let cursor;
       do {
