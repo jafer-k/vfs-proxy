@@ -1,6 +1,8 @@
 {
   "name": "vfs-proxy",
   "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
   "dependencies": {
     "@vercel/blob": "^0.27.0"
   }
