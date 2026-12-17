@@ -9,12 +9,16 @@ export default async function handler(req, res) {
   if (!path || typeof path !== 'string') return res.status(400).json({ error: 'path required' });
 
   const clean = path.replace(/^\/+|\/+$/g, '');
-  if (!clean || clean.includes('..')) return res.status(400).json({ error: 'invalid path' });
+  const segs = clean.split('/');
+  if (!clean || segs.some(s => !s || s === '.' || s === '..')) {
+    return res.status(400).json({ error: 'invalid path' });
+  }
 
   try {
     await put(`vfs/${clean}/.dir`, '', {
       access: 'public',
       addRandomSuffix: false,
+      allowOverwrite: true,          // ← idempotent: mkdir twice doesn't error
       contentType: 'text/plain',
     });
     res.json({ path: clean, created: true });
