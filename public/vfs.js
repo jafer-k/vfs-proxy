@@ -5,6 +5,7 @@
    Helpers
    ============================================================ */
 const $ = (id) => document.getElementById(id);
+const apiBase = "https://vfs-proxy-murex.vercel.app";
 
 async function resolveOpfsDir(root, path) {
   if (!path) return root;
@@ -256,7 +257,7 @@ const Disk = {
 const Remote = {
   async api(method, path, body) {
     const key = localStorage.getItem('vfs_api_key') || '';
-    const res = await fetch('/api/fs/' + path, {
+    const res = await fetch(apiBase + '/api/fs/' + path, {
       method,
       headers: { 'Content-Type': 'application/json', 'X-API-Key': key },
       body: body ? JSON.stringify(body) : undefined,
@@ -271,7 +272,7 @@ const Remote = {
   },
   async read(path) {
     const key = localStorage.getItem('vfs_api_key') || '';
-    const res = await fetch('/api/fs/download?path=' + encodeURIComponent(path), {
+    const res = await fetch(apiBase + '/api/fs/download?path=' + encodeURIComponent(path), {
       headers: { 'X-API-Key': key },
     });
     if (!res.ok) throw new Error('Download failed: ' + res.statusText);
