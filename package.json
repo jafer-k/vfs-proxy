@@ -1,0 +1,7 @@
+{
+  "name": "vfs-proxy",
+  "private": true,
+  "dependencies": {
+    "@vercel/blob": "^0.27.0"
+  }
+}
