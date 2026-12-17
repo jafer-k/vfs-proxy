@@ -1,7 +1,9 @@
 import { put } from '@vercel/blob';
 import { auth } from '../_auth.js';
+import { cors } from '../_cors.js';
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!auth(req, res)) return;
 
@@ -18,7 +20,7 @@ export default async function handler(req, res) {
     await put(`vfs/${clean}/.dir`, '', {
       access: 'public',
       addRandomSuffix: false,
-      allowOverwrite: true,          // ← idempotent: mkdir twice doesn't error
+      allowOverwrite: true,
       contentType: 'text/plain',
     });
     res.json({ path: clean, created: true });
