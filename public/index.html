@@ -53,6 +53,18 @@
   <footer>VFS Explorer · <a href="https://vercel.com" target="_blank" rel="noopener">Vercel Blob</a></footer>
 
 </div>
+
+  <dialog id="dlg" class="dlg" aria-labelledby="dlgTitle" aria-describedby="dlgMsg">
+  <div class="dlg-body">
+    <div class="dlg-title" id="dlgTitle"></div>
+    <div class="dlg-msg" id="dlgMsg"></div>
+    <input class="dlg-input" id="dlgInput" type="text" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="dlg-actions">
+    <button type="button" id="dlgCancel">Cancel</button>
+    <button type="button" id="dlgOk" class="primary">OK</button>
+  </div>
+</dialog>
 <script>
 /* ============================================================
    Preview — dark canvas for embedded documents
