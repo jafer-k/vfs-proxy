@@ -9,31 +9,36 @@ export default async function handler(req, res) {
   if (!path || typeof path !== 'string') return res.status(400).json({ error: 'path required' });
 
   const clean = path.replace(/^\/+|\/+$/g, '');
-  if (!clean || clean.includes('..')) return res.status(400).json({ error: 'invalid path' });
+  const segs = clean.split('/');
+  if (!clean || segs.some(s => !s || s === '.' || s === '..')) {
+    return res.status(400).json({ error: 'invalid path' });
+  }
 
   try {
+    const urls = [];
+
+    // Exact file match (always attempted — covers both branches)
+    {
+      const { blobs } = await list({ prefix: `vfs/${clean}`, limit: 10 });
+      const exact = blobs.find(b => b.pathname === `vfs/${clean}`);
+      if (exact) urls.push(exact.url);
+    }
+
     if (recursive) {
+      // Everything under vfs/<clean>/ — includes the .dir marker of the dir itself
       const prefix = `vfs/${clean}/`;
-      const urls = [];
       let cursor;
       do {
         const result = await list({ prefix, cursor, limit: 1000 });
         urls.push(...result.blobs.map(b => b.url));
         cursor = result.cursor;
       } while (cursor);
-
-      const markers = await list({ prefix: `vfs/${clean}.dir`, limit: 10 });
-      urls.push(...markers.blobs.map(b => b.url));
-
-      if (urls.length) await del(urls);
-      res.json({ deleted: urls.length, recursive: true });
-    } else {
-      const { blobs } = await list({ prefix: `vfs/${clean}`, limit: 10 });
-      const exact = blobs.find(b => b.pathname === `vfs/${clean}`);
-      if (!exact) return res.status(404).json({ error: 'not found' });
-      await del([exact.url]);
-      res.json({ deleted: 1 });
     }
+
+    if (!urls.length) return res.status(404).json({ error: 'not found' });
+
+    await del(urls);
+    res.json({ deleted: urls.length, recursive: !!recursive });
   } catch (e) {
     console.error('delete error:', e);
     res.status(500).json({ error: e.message });
