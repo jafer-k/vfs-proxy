@@ -38,6 +38,108 @@ async function resolveFsaHandle(root, path) {
 }
 
 /* ============================================================
+   Dialog (alert / confirm / prompt)
+   ============================================================ */
+const dlg = $('dlg');
+
+function openDialog(opts) {
+  return new Promise((resolve) => {
+    const titleEl  = $('dlgTitle');
+    const msgEl    = $('dlgMsg');
+    const inputEl  = $('dlgInput');
+    const okBtn    = $('dlgOk');
+    const cancelBtn = $('dlgCancel');
+
+    titleEl.textContent  = opts.title || '';
+    titleEl.style.display = opts.title ? '' : 'none';
+    msgEl.textContent    = opts.message || '';
+    msgEl.style.display  = opts.message ? '' : 'none';
+
+    inputEl.style.display  = opts.input ? '' : 'none';
+    inputEl.value          = opts.value || '';
+    inputEl.placeholder    = opts.placeholder || '';
+
+    cancelBtn.style.display = opts.showCancel ? '' : 'none';
+    cancelBtn.textContent   = opts.cancelText || 'Cancel';
+
+    okBtn.textContent = opts.okText || 'OK';
+    okBtn.className   = 'primary' + (opts.danger ? ' danger' : '');
+
+    const ac = new AbortController();
+    const { signal } = ac;
+    let result = opts.input ? null : false;
+
+    const finish = (value) => {
+      if (!dlg.open) return;          // guard: already closed
+      result = value;
+      ac.abort();                     // removes all dialog listeners below
+      dlg.close();
+    };
+
+    okBtn.addEventListener('click', () => {
+      finish(opts.input ? inputEl.value : true);
+    }, { signal });
+
+    cancelBtn.addEventListener('click', () => finish(null), { signal });
+
+    // Native Esc → prevent default, run our close path so result is set
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); }, { signal });
+
+    if (opts.input) {
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(inputEl.value); }
+      }, { signal });
+    }
+
+    // Resolve on the real 'close' event (fires after dlg.close()).
+    // Intentionally NOT wired to `signal` — it must outlive ac.abort().
+    dlg.addEventListener('close', () => resolve(result), { once: true });
+
+    dlg.showModal();
+
+    if (opts.input) {
+      inputEl.focus();
+      inputEl.select();
+    } else {
+      okBtn.focus();
+    }
+  });
+}
+
+const ui = {
+  alert(message, opts = {}) {
+    return openDialog({
+      title: opts.title || '',
+      message,
+      okText: opts.okText || 'OK',
+      showCancel: false,
+    }).then(() => undefined);
+  },
+  confirm(message, opts = {}) {
+    return openDialog({
+      title: opts.title || 'Confirm',
+      message,
+      okText: opts.okText || 'OK',
+      cancelText: opts.cancelText || 'Cancel',
+      showCancel: true,
+      danger: !!opts.danger,
+    }).then((v) => v === true);
+  },
+  prompt(message, defaultValue = '', opts = {}) {
+    return openDialog({
+      title: opts.title || '',
+      message,
+      input: true,
+      value: defaultValue,
+      placeholder: opts.placeholder || '',
+      okText: opts.okText || 'OK',
+      cancelText: opts.cancelText || 'Cancel',
+      showCancel: true,
+    });
+  },
+};
+
+/* ============================================================
    Source adapters
    ============================================================ */
 const OPFS = {
@@ -307,19 +409,19 @@ $('entries').addEventListener('click', async (e) => {
    Toolbar actions
    ============================================================ */
 $('btnNewFile').addEventListener('click', async () => {
-  const name = prompt('File name:');
+  const name = await ui.prompt('File name:', '', { title: 'New file' });
   if (!name) return;
   const path = state.path ? state.path + '/' + name : name;
   try { await sources[state.source].write(path, ''); refresh(); }
-  catch (e) { alert('Failed: ' + e.message); }
+  catch (e) { await ui.alert('Failed: ' + e.message, { title: 'Error' }); }
 });
 
 $('btnNewDir').addEventListener('click', async () => {
-  const name = prompt('Folder name:');
+  const name = await ui.prompt('Folder name:', '', { title: 'New folder' });
   if (!name) return;
   const path = state.path ? state.path + '/' + name : name;
   try { await sources[state.source].mkdir(path); refresh(); }
-  catch (e) { alert('Failed: ' + e.message); }
+  catch (e) { await ui.alert('Failed: ' + e.message, { title: 'Error' }); }
 });
 
 $('btnUpload').addEventListener('click', () => {
@@ -330,7 +432,7 @@ $('btnUpload').addEventListener('click', () => {
     for (const file of input.files) {
       const path = state.path ? state.path + '/' + file.name : file.name;
       try { await sources[state.source].write(path, file); }
-      catch (e) { alert('Upload failed for ' + file.name + ': ' + e.message); }
+      catch (e) { await ui.alert('Upload failed for ' + file.name + ': ' + e.message, { title: 'Error' }); }
     }
     refresh();
   };
@@ -347,31 +449,35 @@ $('btnDownload').addEventListener('click', async () => {
     a.download = state.selected.path.split('/').pop();
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch (e) { alert('Download failed: ' + e.message); }
+  } catch (e) { await ui.alert('Download failed: ' + e.message, { title: 'Error' }); }
 });
 
 $('btnRename').addEventListener('click', async () => {
   if (!state.selected) return;
   const cur = state.selected.path;
   const dir = cur.split('/').slice(0, -1).join('/');
-  const name = prompt('New name:', cur.split('/').pop());
+  const name = await ui.prompt('New name:', cur.split('/').pop(), { title: 'Rename' });
   if (!name || name === cur.split('/').pop()) return;
   const to = dir ? dir + '/' + name : name;
   try {
     await sources[state.source].rename(cur, to);
     state.selected = null;
     refresh();
-  } catch (e) { alert('Rename failed: ' + e.message); }
+  } catch (e) { await ui.alert('Rename failed: ' + e.message, { title: 'Error' }); }
 });
 
 $('btnDelete').addEventListener('click', async () => {
   if (!state.selected) return;
-  if (!confirm('Delete "' + state.selected.path + '"?\n\nThis may delete a folder and its contents.')) return;
+  const ok = await ui.confirm(
+    'Delete "' + state.selected.path + '"?\n\nThis may delete a folder and its contents.',
+    { danger: true, okText: 'Delete' }
+  );
+  if (!ok) return;
   try {
     await sources[state.source].delete(state.selected.path, true);
     state.selected = null;
     refresh();
-  } catch (e) { alert('Delete failed: ' + e.message); }
+  } catch (e) { await ui.alert('Delete failed: ' + e.message, { title: 'Error' }); }
 });
 
 $('btnPickDisk').addEventListener('click', async () => {
@@ -380,8 +486,9 @@ $('btnPickDisk').addEventListener('click', async () => {
     state.path = '';
     state.selected = null;
     refresh();
-  } catch (e) { alert('Pick failed: ' + e.message); }
+  } catch (e) { await ui.alert('Pick failed: ' + e.message, { title: 'Error' }); }
 });
+
 
 /* ============================================================
    Sync
@@ -412,19 +519,27 @@ async function syncFromRemote(adapter, path) {
 }
 
 $('btnSyncToRemote').addEventListener('click', async () => {
-  if (!confirm('Recursively copy "' + state.source + '/' + state.path + '" to Remote? Existing remote files with the same paths will be overwritten.')) return;
+  const ok = await ui.confirm(
+    'Recursively copy "' + state.source + '/' + state.path + '" to Remote? Existing remote files with the same paths will be overwritten.',
+    { danger: true, okText: 'Sync' }
+  );
+  if (!ok) return;
   try {
     await syncToRemote(sources[state.source], state.path);
-    alert('Sync ↑ complete.');
-  } catch (e) { alert('Sync ↑ failed: ' + e.message); }
+    await ui.alert('Sync ↑ complete.', { title: 'Done' });
+  } catch (e) { await ui.alert('Sync ↑ failed: ' + e.message, { title: 'Error' }); }
 });
 
 $('btnSyncFromRemote').addEventListener('click', async () => {
-  if (!confirm('Recursively copy "Remote/' + state.path + '" into "' + state.source + '/' + state.path + '"? Local files with the same paths will be overwritten.')) return;
+  const ok = await ui.confirm(
+    'Recursively copy "Remote/' + state.path + '" into "' + state.source + '/' + state.path + '"? Local files with the same paths will be overwritten.',
+    { danger: true, okText: 'Sync' }
+  );
+  if (!ok) return;
   try {
     await syncFromRemote(sources[state.source], state.path);
-    alert('Sync ↓ complete.');
-  } catch (e) { alert('Sync ↓ failed: ' + e.message); }
+    await ui.alert('Sync ↓ complete.', { title: 'Done' });
+  } catch (e) { await ui.alert('Sync ↓ failed: ' + e.message, { title: 'Error' }); }
 });
 
 /* ============================================================
@@ -447,13 +562,14 @@ document.querySelectorAll('[data-source]').forEach(btn => {
    Auth
    ============================================================ */
 $('apiKey').value = localStorage.getItem('vfs_api_key') || '';
-$('saveKey').addEventListener('click', () => {
+
+$('saveKey').addEventListener('click', async () => {
   const k = $('apiKey').value.trim();
   localStorage.setItem('vfs_api_key', k);
   navigator.serviceWorker.ready.then(reg => {
     reg.active?.postMessage({ type: 'setApiKey', key: k });
   });
-  alert('API key saved.');
+  await ui.alert('API key saved.');
 });
 
 /* ============================================================
