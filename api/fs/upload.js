@@ -11,14 +11,20 @@ export default async function handler(req, res) {
   if (content === undefined) return res.status(400).json({ error: 'content required' });
 
   const clean = path.replace(/^\/+|\/+$/g, '');
-  if (!clean || clean.includes('..')) return res.status(400).json({ error: 'invalid path' });
+  const segs = clean.split('/');
+  if (!clean || segs.some(s => !s || s === '.' || s === '..')) {
+    return res.status(400).json({ error: 'invalid path' });
+  }
 
   try {
     const body = encoding === 'base64' ? Buffer.from(content, 'base64') : content;
+    const mime = mimeFor(clean).split(';')[0];
+
     const blob = await put(`vfs/${clean}`, body, {
       access: 'public',
       addRandomSuffix: false,
-      contentType: mimeFor(clean).split(';')[0],
+      allowOverwrite: true,          // ← required to overwrite existing path
+      contentType: mime,
     });
     res.json({ path: clean, url: blob.url, size: blob.size });
   } catch (e) {
