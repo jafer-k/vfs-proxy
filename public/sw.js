@@ -59,7 +59,12 @@ async function serveRemote(relPath) {
     const res = await fetch('/api/fs/download?path=' + encodeURIComponent(relPath), {
       headers: { 'X-API-Key': apiKey },
     });
-    if (!res.ok) return new Response('Not found', { status: 404 });
+    if (!res.ok) {
+      return new Response('HTTP ' + res.status + ' from /api/fs/download', {
+        status: res.status,
+        headers: { 'Content-Type': 'text/plain' },
+      });
+    }
     const blob = await res.blob();
     return new Response(blob, {
       headers: { 'Content-Type': guessMime(relPath) },
