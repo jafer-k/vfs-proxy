@@ -357,18 +357,19 @@ async function refresh() {
 async function previewFile(path) {
   const iframe = $('preview');
   const hdr = $('previewHeader');
-
+  
   if (state.previewObjectUrl) {
     URL.revokeObjectURL(state.previewObjectUrl);
     state.previewObjectUrl = null;
   }
-
+  
   hdr.textContent = path;
-
+  const enc = path.split('/').map(encodeURIComponent).join('/');
+  
   if (state.source === 'opfs') {
-    iframe.src = '/__opfs__/' + path;
+    iframe.src = '/__opfs__/' + enc;
   } else if (state.source === 'remote') {
-    iframe.src = '/__remote__/' + path;
+    iframe.src = '/__remote__/' + enc;
   } else {
     try {
       const file = await Disk.read(path);
@@ -381,6 +382,7 @@ async function previewFile(path) {
     }
   }
 }
+
 
 
 /* ============================================================
@@ -474,7 +476,7 @@ $('btnDelete').addEventListener('click', async () => {
   );
   if (!ok) return;
   try {
-    await sources[state.source].delete(state.selected.path, true);
+    await sources[state.source].delete(state.selected.path, state.selected.type === 'dir');
     state.selected = null;
     refresh();
   } catch (e) { await ui.alert('Delete failed: ' + e.message, { title: 'Error' }); }
