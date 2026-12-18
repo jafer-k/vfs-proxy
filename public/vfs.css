@@ -476,3 +476,85 @@ dialog.dlg::backdrop {
 }
 .entry.selected .entry-size { color: rgba(214, 232, 255, .7); }
 
+/* ============================================================
+   Upload progress toast
+   ============================================================ */
+.upload-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 52px);
+  transform: translateX(-50%) translateY(120%);
+  width: min(480px, calc(100vw - 16px));
+  padding: 9px 12px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 255, 255, .04) inset;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .22s ease;
+}
+.upload-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+.upload-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  margin-bottom: 6px;
+}
+.upload-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #d4dbe5;
+}
+.upload-count {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+.upload-pct {
+  flex: 0 0 auto;
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.upload-bar {
+  height: 3px;
+  background: #0a0c0f;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .5) inset;
+}
+.upload-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), #7ac0ff);
+  transition: width .12s ease;
+  box-shadow: 0 0 8px rgba(87, 169, 255, .5);
+}
+
+/* OPFS / Disk: no progress API → indeterminate sweep */
+.upload-toast.indeterminate .upload-bar-fill {
+  width: 40%;
+  animation: upload-indeterminate 1.2s ease-in-out infinite;
+}
+@keyframes upload-indeterminate {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+
