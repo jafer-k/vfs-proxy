@@ -5,4 +5,6 @@ export const state = {
   previewObjectUrl: null,
   history: [''],
   historyIndex: 0,
+  previewOpen: true,
+  previewMax: false,
 };
