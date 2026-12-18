@@ -3,6 +3,8 @@ import { auth } from '../_auth.js';
 import { mimeFor } from '../_mime.js';
 import { cors } from '../_cors.js';
 
+const EMPTY_SENTINEL = Buffer.from('__VFS_EMPTY_SENTINEL__');
+
 export default async function handler(req, res) {
   if (cors(req, res)) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -24,7 +26,13 @@ export default async function handler(req, res) {
     const resp = await fetch(exact.url);
     if (!resp.ok) return res.status(500).json({ error: 'blob fetch failed' });
 
-    const buf = Buffer.from(await resp.arrayBuffer());
+    let buf = Buffer.from(await resp.arrayBuffer());
+
+    // If the stored bytes are the sentinel, hand back a real 0-byte file.
+    if (buf.length === EMPTY_SENTINEL.length && buf.equals(EMPTY_SENTINEL)) {
+      buf = Buffer.alloc(0);
+    }
+
     res.setHeader('Content-Type', mimeFor(path));
     res.setHeader('Cache-Control', 'private, max-age=60');
     res.send(buf);
