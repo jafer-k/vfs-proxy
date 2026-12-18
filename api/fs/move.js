@@ -3,6 +3,8 @@ import { auth } from '../_auth.js';
 import { mimeFor } from '../_mime.js';
 import { cors } from '../_cors.js';
 
+const EMPTY_SENTINEL = Buffer.from('__VFS_EMPTY_SENTINEL__');
+
 function validPath(clean) {
   const segs = clean.split('/');
   return clean && !segs.some(s => !s || s === '.' || s === '..');
@@ -26,6 +28,8 @@ export default async function handler(req, res) {
     const toDelete = [];
     let count = 0;
 
+    const uploadBody = (buf) => (buf.length === 0 ? EMPTY_SENTINEL : buf);
+
     if (recursive) {
       const prefix = `vfs/${cleanFrom}/`;
       let cursor;
@@ -36,7 +40,7 @@ export default async function handler(req, res) {
           const newPath = `vfs/${cleanTo}/${rel}`;
           const resp = await fetch(blob.url);
           const buf = Buffer.from(await resp.arrayBuffer());
-          await put(newPath, buf, {
+          await put(newPath, uploadBody(buf), {
             access: 'public',
             addRandomSuffix: false,
             allowOverwrite: true,
@@ -48,7 +52,7 @@ export default async function handler(req, res) {
         cursor = result.cursor;
       } while (cursor);
 
-      await put(`vfs/${cleanTo}/.dir`, '', {
+      await put(`vfs/${cleanTo}/.dir`, 'dir', {
         access: 'public',
         addRandomSuffix: false,
         allowOverwrite: true,
@@ -60,7 +64,7 @@ export default async function handler(req, res) {
       if (!exact) return res.status(404).json({ error: 'source not found' });
       const resp = await fetch(exact.url);
       const buf = Buffer.from(await resp.arrayBuffer());
-      await put(`vfs/${cleanTo}`, buf, {
+      await put(`vfs/${cleanTo}`, uploadBody(buf), {
         access: 'public',
         addRandomSuffix: false,
         allowOverwrite: true,
