@@ -17,7 +17,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    await put(`vfs/${clean}/.dir`, '', {
+    // Non-empty marker — put() rejects an empty body.
+    await put(`vfs/${clean}/.dir`, 'dir', {
       access: 'public',
       addRandomSuffix: false,
       allowOverwrite: true,
