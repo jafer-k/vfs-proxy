@@ -436,3 +436,43 @@ dialog.dlg::backdrop {
 .dlg-actions button.primary.danger:hover:not(:disabled) {
   background: linear-gradient(180deg, #c84a4a, #9a2e2e);
 }
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  font-size: 11.5px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background .1s ease, border-color .1s ease;
+}
+.entry + .entry { margin-top: 1px; }
+.entry:hover { background: var(--panel-2); }
+.entry.dir { font-weight: 600; color: #dfe6f0; }
+.entry.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: #d6e8ff;
+  box-shadow: 0 0 0 1px rgba(87, 169, 255, .12) inset;
+}
+
+.entry-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-size {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.entry.selected .entry-size { color: rgba(214, 232, 255, .7); }
+
