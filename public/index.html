@@ -38,7 +38,11 @@
   <button id="btnSyncFromRemote" class="rev" title="Sync from remote"><span class="ico">↓</span><span class="lbl">Sync</span></button>
 </div>
 
-    <div class="path-bar" id="pathBar">/</div>
+    <div class="path-bar">
+  <button id="btnBack" type="button" class="path-btn" title="Back" disabled>←</button>
+  <button id="btnUp" type="button" class="path-btn" title="Up" disabled>↑</button>
+  <div id="pathBar" class="breadcrumbs"></div>
+</div>
 
     <div class="main">
       <div class="entries" id="entries"></div>
