@@ -666,3 +666,10 @@ dialog.dlg::backdrop {
 /* Closed preview: pane hidden, entries takes the workspace */
 .main.preview-closed .preview-pane { display: none; }
 
+/* Chrome elements use display:flex, which overrides the UA's [hidden] rule.
+   Re-assert it so the hidden attribute actually collapses them. */
+.tabs[hidden],
+.toolbar[hidden],
+.path-bar[hidden] { display: none !important; }
+
+
