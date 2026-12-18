@@ -25,6 +25,11 @@ function updatePreviewUI() {
   main.classList.toggle('preview-closed', !state.previewOpen);
   main.classList.toggle('preview-max', state.previewMax);
 
+  // Hide chrome while preview is maximized so the preview owns the screen
+  document.querySelectorAll('.tabs, .toolbar, .path-bar').forEach(el => {
+    el.hidden = state.previewMax;
+  });
+
   const maxBtn = $('btnPreviewMax');
   if (maxBtn) {
     maxBtn.disabled = !state.previewOpen;
