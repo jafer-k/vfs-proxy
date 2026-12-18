@@ -2,6 +2,8 @@ import { list } from '@vercel/blob';
 import { auth } from '../_auth.js';
 import { cors } from '../_cors.js';
 
+const EMPTY_LEN = '__VFS_EMPTY_SENTINEL__'.length;
+
 export default async function handler(req, res) {
   if (cors(req, res)) return;
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -33,7 +35,7 @@ export default async function handler(req, res) {
           name: rel,
           path: (prefix ? prefix + '/' : '') + rel,
           type: 'file',
-          size: blob.size,
+          size: blob.size === EMPTY_LEN ? 0 : blob.size,   // ← here
           uploadedAt: blob.uploadedAt,
         });
       }
