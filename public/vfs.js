@@ -16,6 +16,20 @@ function formatSize(bytes) {
   return (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ' + units[i];
 }
 
+async function runWithConcurrency(items, limit, fn) {
+  let next = 0;
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (next < items.length) {
+        const idx = next++;
+        await fn(items[idx], idx).catch(() => {});
+      }
+    }
+  );
+  await Promise.all(workers);
+}
+
 async function resolveOpfsDir(root, path) {
   if (!path) return root;
   let h = root;
@@ -528,56 +542,47 @@ $('btnUpload').addEventListener('click', () => {
     const files = Array.from(input.files);
     if (!files.length) return;
 
-    const totalBytes = files.reduce((s, f) => s + f.size, 0);
-    let doneBytes = 0;
     const errors = [];
-
     uploadUI.show();
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const path = state.path ? state.path + '/' + file.name : file.name;
+    // Per-file progress state (bytes uploaded, in original-file units)
+    const perFile = files.map(f => ({ loaded: 0, size: f.size }));
+    const totalBytes = perFile.reduce((s, f) => s + f.size, 0);
+    let doneCount = 0;
 
-      // Start of this file: show overall progress from completed files only,
-      // indeterminate bar (we don't know this file's progress yet).
+    const render = (name, indeterminate) => {
+      const sumLoaded = perFile.reduce((s, f) => s + f.loaded, 0);
       uploadUI.update({
-        name: file.name,
-        count: i + 1,
+        name,
+        count: doneCount,
         total: files.length,
-        loaded: doneBytes,
+        loaded: sumLoaded,
         bytesTotal: totalBytes,
-        indeterminate: true,
+        indeterminate,
       });
+    };
 
+    const uploadOne = async (file, i) => {
+      const path = state.path ? state.path + '/' + file.name : file.name;
+      render(file.name, true);
       try {
         await uploadWithProgress(state.source, path, file, (loaded, total) => {
-          // Remote only — smooth overall progress:
-          // doneBytes (previous files) + this file's fraction * this file's size
-          const fileFraction = total > 0 ? loaded / total : 0;
-          uploadUI.update({
-            name: file.name,
-            count: i + 1,
-            total: files.length,
-            loaded: doneBytes + file.size * fileFraction,
-            bytesTotal: totalBytes,
-            indeterminate: false,
-          });
+          perFile[i].loaded = total > 0 ? (loaded / total) * file.size : 0;
+          render(file.name, false);
         });
+        perFile[i].loaded = file.size;
       } catch (e) {
         errors.push(file.name + ': ' + e.message);
+      } finally {
+        doneCount++;
+        render(file.name, false);
       }
+    };
 
-      doneBytes += file.size;
-
-      // Snap the bar to the completed position after this file finishes
-      uploadUI.update({
-        name: i + 1 < files.length ? files[i + 1].name : file.name,
-        count: i + 1,
-        total: files.length,
-        loaded: doneBytes,
-        bytesTotal: totalBytes,
-        indeterminate: i + 1 < files.length,
-      });
+    if (state.source === 'remote') {
+      await runWithConcurrency(files, 3, uploadOne);
+    } else {
+      for (let i = 0; i < files.length; i++) await uploadOne(files[i], i);
     }
 
     uploadUI.hide();
