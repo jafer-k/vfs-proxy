@@ -5,6 +5,7 @@ import { ui } from './dialog.js';
 import { refresh } from './render.js';
 import { navigateTo } from './navigation.js';
 import { previewFile } from './preview.js';
+import { downloadDirAsZip } from './zip.js';
 
 function wireEntriesClick() {
   $('entries').addEventListener('click', async (e) => {
@@ -49,14 +50,20 @@ function wireDownload() {
   $('btnDownload').addEventListener('click', async () => {
     if (!state.selected) return;
     try {
-      const blob = await sources[state.source].read(state.selected.path);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = state.selected.path.split('/').pop();
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { await ui.alert('Download failed: ' + e.message, { title: 'Error' }); }
+      if (state.selected.type === 'dir') {
+        await downloadDirAsZip(state.source, state.selected.path);
+      } else {
+        const blob = await sources[state.source].read(state.selected.path);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = state.selected.path.split('/').pop();
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch (e) {
+      await ui.alert('Download failed: ' + e.message, { title: 'Error' });
+    }
   });
 }
 
