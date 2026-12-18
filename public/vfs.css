@@ -620,5 +620,49 @@ dialog.dlg::backdrop {
   color: var(--border);
   user-select: none;
 }
+.preview-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 9px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border-soft);
+  white-space: nowrap;
+  overflow: hidden;
+}
 
+.preview-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-btn {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background .1s ease, color .1s ease;
+}
+.preview-btn:hover:not(:disabled) { color: var(--text); background: var(--panel-2); }
+.preview-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+/* Maximized preview: entries hidden, preview takes the workspace */
+.main.preview-max .entries { display: none; }
+
+/* Closed preview: pane hidden, entries takes the workspace */
+.main.preview-closed .preview-pane { display: none; }
 
