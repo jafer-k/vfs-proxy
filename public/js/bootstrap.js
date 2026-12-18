@@ -19,7 +19,8 @@ function wireSourceTabs() {
       state.history = [''];
       state.historyIndex = 0;
       $('preview').src = 'about:blank';
-      $('previewHeader').textContent = 'No preview';
+      $('preview').src = 'about:blank';
+$('previewTitle').textContent = 'No preview';
       refresh();
     });
   });
