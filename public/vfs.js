@@ -397,7 +397,79 @@ const state = {
   path: '',
   selected: null,
   previewObjectUrl: null,
+  history: [''], // path strings, oldest → newest
+  historyIndex: 0,
 };
+
+/* ============================================================
+   Navigation
+   ============================================================ */
+function navigateTo(path) {
+  // Drop forward history, push new path
+  state.history = state.history.slice(0, state.historyIndex + 1);
+  state.history.push(path);
+  state.historyIndex = state.history.length - 1;
+  state.path = path;
+  state.selected = null;
+  refresh();
+}
+
+function goBack() {
+  if (state.historyIndex <= 0) return;
+  state.historyIndex--;
+  state.path = state.history[state.historyIndex];
+  state.selected = null;
+  refresh();
+}
+
+function goUp() {
+  if (!state.path) return;
+  const parent = state.path.includes('/') ?
+    state.path.slice(0, state.path.lastIndexOf('/')) :
+    '';
+  navigateTo(parent);
+}
+
+function renderPathBar() {
+  const bar = $('pathBar');
+  bar.innerHTML = '';
+  
+  const parts = state.path ? state.path.split('/') : [];
+  
+  const root = document.createElement('button');
+  root.type = 'button';
+  root.className = 'crumb' + (parts.length === 0 ? ' current' : '');
+  root.textContent = '/';
+  root.onclick = () => { if (parts.length) navigateTo(''); };
+  bar.appendChild(root);
+  
+  let acc = '';
+  for (const part of parts) {
+    acc = acc ? acc + '/' + part : part;
+    
+    const sep = document.createElement('span');
+    sep.className = 'crumb-sep';
+    sep.textContent = '/';
+    bar.appendChild(sep);
+    
+    const crumb = document.createElement('button');
+    crumb.type = 'button';
+    const isCurrent = acc === state.path;
+    crumb.className = 'crumb' + (isCurrent ? ' current' : '');
+    crumb.textContent = part;
+    if (!isCurrent) crumb.onclick = () => navigateTo(acc);
+    bar.appendChild(crumb);
+  }
+  
+  // Scroll so the current segment is visible (long paths truncate from the left)
+  requestAnimationFrame(() => { bar.scrollLeft = bar.scrollWidth; });
+  
+  $('btnBack').disabled = state.historyIndex <= 0;
+  $('btnUp').disabled = !state.path;
+}
+
+$('btnBack').addEventListener('click', goBack);
+$('btnUp').addEventListener('click', goUp);
 
 /* ============================================================
    Render
@@ -405,7 +477,7 @@ const state = {
 async function refresh() {
   const entriesEl = $('entries');
   entriesEl.innerHTML = '<div class="loading">Loading…</div>';
-  $('pathBar').textContent = '/' + state.path;
+renderPathBar();
 
   const updateBtns = () => {
     const hasSel = !!state.selected;
@@ -493,11 +565,9 @@ $('entries').addEventListener('click', async (e) => {
   if (!el) return;
   const path = el.dataset.path;
   const type = el.dataset.type;
-
+  
   if (type === 'dir') {
-    state.path = path;
-    state.selected = null;
-    refresh();
+    navigateTo(path);
   } else {
     document.querySelectorAll('.entry.selected').forEach(x => x.classList.remove('selected'));
     el.classList.add('selected');
@@ -711,6 +781,8 @@ document.querySelectorAll('[data-source]').forEach(btn => {
     state.source = btn.dataset.source;
     state.path = '';
     state.selected = null;
+    state.history = [''];
+    state.historyIndex = 0;
     $('preview').src = 'about:blank';
     $('previewHeader').textContent = 'No preview';
     refresh();
