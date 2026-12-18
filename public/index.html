@@ -47,9 +47,14 @@
     <div class="main">
       <div class="entries" id="entries"></div>
       <div class="preview-pane">
-        <div class="preview-header" id="previewHeader">No preview</div>
-        <iframe id="preview" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
-      </div>
+        <div class="preview-pane">
+  <div class="preview-header">
+    <span class="preview-title" id="previewTitle">No preview</span>
+    <button type="button" class="preview-btn" id="btnPreviewMax" title="Maximize" aria-label="Maximize preview">⤢</button>
+    <button type="button" class="preview-btn" id="btnPreviewClose" title="Close" aria-label="Close preview">✕</button>
+  </div>
+  <iframe id="preview" src="about:blank" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+</div>
     </div>
 
   </main>
