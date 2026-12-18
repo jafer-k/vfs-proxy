@@ -7,6 +7,15 @@
 const $ = (id) => document.getElementById(id);
 const apiBase = "https://vfs-proxy-murex.vercel.app";
 
+function formatSize(bytes) {
+  if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return '';
+  if (bytes < 1024) return bytes + ' B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = bytes / 1024, i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return (v < 10 ? v.toFixed(1) : Math.round(v)) + ' ' + units[i];
+}
+
 async function resolveOpfsDir(root, path) {
   if (!path) return root;
   let h = root;
@@ -145,18 +154,24 @@ const ui = {
    ============================================================ */
 const OPFS = {
   async list(path) {
-    const root = await navigator.storage.getDirectory();
-    const dir = await resolveOpfsDir(root, path);
-    const out = [];
-    for await (const [name, h] of dir.entries()) {
-      out.push({
-        name,
-        path: path ? path + '/' + name : name,
-        type: h.kind === 'directory' ? 'dir' : 'file',
-      });
+  const root = await navigator.storage.getDirectory();
+  const dir = await resolveOpfsDir(root, path);
+  const out = [];
+  for await (const [name, h] of dir.entries()) {
+    let size;
+    if (h.kind === 'file') {
+      try { size = (await h.getFile()).size; } catch {}
     }
-    return out.sort((a, b) => a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : a.name.localeCompare(b.name));
-  },
+    out.push({
+      name,
+      path: path ? path + '/' + name : name,
+      type: h.kind === 'directory' ? 'dir' : 'file',
+      size,
+    });
+  }
+  return out.sort((a, b) =>
+    a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : a.name.localeCompare(b.name));
+},
   async read(path) {
     const root = await navigator.storage.getDirectory();
     const h = await resolveOpfsHandle(root, path);
@@ -204,19 +219,25 @@ const Disk = {
     this.rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
   },
   async list(path) {
-    if (!this.rootHandle) throw new Error('No directory picked. Click "Pick Directory" first.');
-    const d = await resolveFsaHandle(this.rootHandle, path);
-    if (d.kind !== 'directory') throw new Error('Not a directory');
-    const out = [];
-    for await (const [name, h] of d.entries()) {
-      out.push({
-        name,
-        path: path ? path + '/' + name : name,
-        type: h.kind === 'directory' ? 'dir' : 'file',
-      });
+  if (!this.rootHandle) throw new Error('No directory picked. Click "Pick Directory" first.');
+  const d = await resolveFsaHandle(this.rootHandle, path);
+  if (d.kind !== 'directory') throw new Error('Not a directory');
+  const out = [];
+  for await (const [name, h] of d.entries()) {
+    let size;
+    if (h.kind === 'file') {
+      try { size = (await h.getFile()).size; } catch {}
     }
-    return out.sort((a, b) => a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : a.name.localeCompare(b.name));
-  },
+    out.push({
+      name,
+      path: path ? path + '/' + name : name,
+      type: h.kind === 'directory' ? 'dir' : 'file',
+      size,
+    });
+  }
+  return out.sort((a, b) =>
+    a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : a.name.localeCompare(b.name));
+},
   async read(path) {
     const h = await resolveFsaHandle(this.rootHandle, path);
     if (h.kind !== 'file') throw new Error('Not a file');
@@ -340,13 +361,26 @@ async function refresh() {
       return;
     }
     for (const e of entries) {
-      const el = document.createElement('div');
-      el.className = 'entry ' + e.type + (state.selected && state.selected.path === e.path ? ' selected' : '');
-      el.dataset.path = e.path;
-      el.dataset.type = e.type;
-      el.textContent = (e.type === 'dir' ? '📁 ' : '📄 ') + e.name;
-      entriesEl.appendChild(el);
-    }
+  const el = document.createElement('div');
+  el.className = 'entry ' + e.type +
+    (state.selected && state.selected.path === e.path ? ' selected' : '');
+  el.dataset.path = e.path;
+  el.dataset.type = e.type;
+  
+  const nameEl = document.createElement('span');
+  nameEl.className = 'entry-name';
+  nameEl.textContent = (e.type === 'dir' ? '📁 ' : '📄 ') + e.name;
+  
+  const sizeEl = document.createElement('span');
+  sizeEl.className = 'entry-size';
+  if (e.type === 'file' && typeof e.size === 'number') {
+    sizeEl.textContent = formatSize(e.size);
+  }
+  
+  el.append(nameEl, sizeEl);
+  entriesEl.appendChild(el);
+}
+    
   } catch (e) {
     entriesEl.innerHTML = '<div class="error">Error: ' + e.message + '</div>';
   }
