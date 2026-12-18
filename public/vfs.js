@@ -150,6 +150,31 @@ const ui = {
 };
 
 /* ============================================================
+   Upload progress toast
+   ============================================================ */
+const uploadUI = {
+  el() { return $('uploadToast'); },
+  show() { this.el().classList.add('visible'); },
+  hide() { this.el().classList.remove('visible'); },
+  setIndeterminate(on) { this.el().classList.toggle('indeterminate', on); },
+  update({ name, count, total, loaded, bytesTotal, indeterminate }) {
+    $('uploadName').textContent = name || '';
+    $('uploadCount').textContent = total ? (count + '/' + total) : '';
+    if (indeterminate) {
+      this.setIndeterminate(true);
+      $('uploadPct').textContent = '';
+    } else {
+      this.setIndeterminate(false);
+      const pct = bytesTotal ?
+        Math.min(100, Math.round((loaded / bytesTotal) * 100)) :
+        0;
+      $('uploadPct').textContent = pct + '%';
+      $('uploadBarFill').style.width = pct + '%';
+    }
+  },
+};
+
+/* ============================================================
    Source adapters
    ============================================================ */
 const OPFS = {
@@ -299,18 +324,44 @@ const Remote = {
     if (!res.ok) throw new Error('Download failed: ' + res.statusText);
     return await res.blob();
   },
-  async write(path, content) {
-    const buf = content instanceof Blob ? await content.arrayBuffer()
-      : typeof content === 'string' ? new TextEncoder().encode(content).buffer
-      : content;
-    const bytes = new Uint8Array(buf);
-    let b64 = '';
-    for (let i = 0; i < bytes.length; i += 8192) {
-      b64 += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    }
-    b64 = btoa(b64);
+  async write(path, content, onProgress) {
+  const buf = content instanceof Blob ? await content.arrayBuffer() :
+    typeof content === 'string' ? new TextEncoder().encode(content).buffer :
+    content;
+  const bytes = new Uint8Array(buf);
+  let b64 = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    b64 += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  b64 = btoa(b64);
+  
+  // No progress requested (sync, new-file, etc.) → existing fetch path.
+  if (!onProgress) {
     await this.api('POST', 'upload', { path, content: b64, encoding: 'base64' });
-  },
+    return;
+  }
+  
+  // Progress requested → XHR (fetch has no upload progress event).
+  const key = localStorage.getItem('vfs_api_key') || '';
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/fs/upload');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('X-API-Key', key);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded, e.total);
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.error || ('HTTP ' + xhr.status)));
+    };
+    xhr.onerror = () => reject(new Error('Network error'));
+    xhr.onabort = () => reject(new Error('Upload aborted'));
+    xhr.send(JSON.stringify({ path, content: b64, encoding: 'base64' }));
+  });
+},
   async delete(path, recursive = false) {
     await this.api('POST', 'delete', { path, recursive });
   },
@@ -461,17 +512,83 @@ $('btnNewDir').addEventListener('click', async () => {
   catch (e) { await ui.alert('Failed: ' + e.message, { title: 'Error' }); }
 });
 
+async function uploadWithProgress(source, path, file, onProgress) {
+  if (source === 'remote') {
+    return await Remote.write(path, file, onProgress);
+  }
+  // OPFS / Disk — no progress API, caller shows indeterminate
+  await sources[source].write(path, file);
+}
+
 $('btnUpload').addEventListener('click', () => {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
   input.onchange = async () => {
-    for (const file of input.files) {
+    const files = Array.from(input.files);
+    if (!files.length) return;
+
+    const totalBytes = files.reduce((s, f) => s + f.size, 0);
+    let doneBytes = 0;
+    const errors = [];
+
+    uploadUI.show();
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
       const path = state.path ? state.path + '/' + file.name : file.name;
-      try { await sources[state.source].write(path, file); }
-      catch (e) { await ui.alert('Upload failed for ' + file.name + ': ' + e.message, { title: 'Error' }); }
+
+      // Start of this file: show overall progress from completed files only,
+      // indeterminate bar (we don't know this file's progress yet).
+      uploadUI.update({
+        name: file.name,
+        count: i + 1,
+        total: files.length,
+        loaded: doneBytes,
+        bytesTotal: totalBytes,
+        indeterminate: true,
+      });
+
+      try {
+        await uploadWithProgress(state.source, path, file, (loaded, total) => {
+          // Remote only — smooth overall progress:
+          // doneBytes (previous files) + this file's fraction * this file's size
+          const fileFraction = total > 0 ? loaded / total : 0;
+          uploadUI.update({
+            name: file.name,
+            count: i + 1,
+            total: files.length,
+            loaded: doneBytes + file.size * fileFraction,
+            bytesTotal: totalBytes,
+            indeterminate: false,
+          });
+        });
+      } catch (e) {
+        errors.push(file.name + ': ' + e.message);
+      }
+
+      doneBytes += file.size;
+
+      // Snap the bar to the completed position after this file finishes
+      uploadUI.update({
+        name: i + 1 < files.length ? files[i + 1].name : file.name,
+        count: i + 1,
+        total: files.length,
+        loaded: doneBytes,
+        bytesTotal: totalBytes,
+        indeterminate: i + 1 < files.length,
+      });
     }
+
+    uploadUI.hide();
     refresh();
+
+    if (errors.length === 1) {
+      await ui.alert('Upload failed: ' + errors[0], { title: 'Error' });
+    } else if (errors.length > 1) {
+      await ui.alert(errors.length + ' files failed:\n\n' + errors.join('\n'),
+                     { title: 'Upload errors' });
+    }
   };
   input.click();
 });
